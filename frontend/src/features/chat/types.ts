@@ -57,6 +57,8 @@ export interface Message {
   summarizing?: Summarizing
   /** Present once the `usage` frame lands, just before the assistant turn completes. */
   usage?: Usage
+  /** Present once the user rated this assistant turn. One vote per turn. */
+  feedback?: 1 | 0
 }
 
 /**

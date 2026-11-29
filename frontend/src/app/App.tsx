@@ -46,11 +46,12 @@ function Chat({
     cooldownUntil,
     restoreText,
     clearRestoreText,
+    rate,
   } = useChat(model, conversationId, preloaded)
 
   return (
     <main className="main">
-      <ChatLog messages={messages} isLoading={isLoading} isStreaming={isStreaming} />
+      <ChatLog messages={messages} isLoading={isLoading} isStreaming={isStreaming} onFeedback={rate} />
       <Composer
         model={model}
         conversationId={conversationId}

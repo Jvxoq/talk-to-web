@@ -25,6 +25,8 @@ This is an **onion-architecture reference** (`domain → application → adapter
 
 **Agent highlights:** LangGraph graph with tool routing enforced in `ToolRegistry.invoke` (not just a prompt), Qdrant retrieval filtered on owner + conversation, document digest on every turn.
 
+**Feature flags and A/B testing (Flagsmith):** the answering model reads its system prompt and model choice from Flagsmith per user, through [`langchain-flagsmith`](https://test.pypi.org/project/langchain-flagsmith/). Thumbs up/down buttons feed an experiment: the Brief answer style beat Deep dive with a 98% chance to win (84 of 127 users vs 65 of 127). Results → [docs/flagsmith-experiment.md](docs/flagsmith-experiment.md) · Run it → [docs/flagsmith-demo.md](docs/flagsmith-demo.md)
+
 - Backend internals (layers, use cases, config) → [backend/README.md](backend/README.md)
 - Frontend internals (feature slices, state, theming) → [frontend/README.md](frontend/README.md)
 

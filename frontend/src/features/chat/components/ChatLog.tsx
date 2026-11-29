@@ -10,9 +10,11 @@ interface ChatLogProps {
   /** The transcript is still being fetched — hold a skeleton over the log. */
   isLoading: boolean
   isStreaming: boolean
+  /** One thumbs up/down on a completed assistant turn. */
+  onFeedback: (messageId: string, score: 1 | 0) => void
 }
 
-export function ChatLog({ messages, isLoading, isStreaming }: ChatLogProps) {
+export function ChatLog({ messages, isLoading, isStreaming, onFeedback }: ChatLogProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const lastIndex = messages.length - 1
 
@@ -44,6 +46,7 @@ export function ChatLog({ messages, isLoading, isStreaming }: ChatLogProps) {
             key={message.id}
             message={message}
             pending={isStreaming && i === lastIndex}
+            onFeedback={onFeedback}
           />
         ))}
       </AnimatePresence>

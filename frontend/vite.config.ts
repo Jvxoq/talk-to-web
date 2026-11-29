@@ -20,6 +20,8 @@ export default defineConfig({
       // Removing an attachment. Same list as vercel.json.
       '/documents': backendUrl,
       '/conversations': backendUrl,
+      // Without this Vite answers index.html and the POST 404s silently in local dev.
+      '/feedback': backendUrl,
       // Without this the model list request is served by Vite itself, which
       // answers 200 with index.html - so the fetch succeeds, the JSON parse
       // fails, and the composer quietly falls back to its hardcoded models

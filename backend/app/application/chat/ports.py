@@ -7,7 +7,7 @@ pointing inward.
 
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from app.application.chat.models import ChatMessage, ModelChunk, Passage, SearchResult
 from app.application.chat.tools.base import ToolSpec
@@ -67,6 +67,9 @@ class ChatModel(Protocol):
         temperature: float,
         messages: Sequence[ChatMessage],
         tools: Sequence[ToolSpec],
+        # The LangGraph run config, so a flagged model can read per-user flags;
+        # the port stays vendor-blind.
+        config: Any | None = None,
     ) -> AsyncIterator[ModelChunk]: ...
 
 
@@ -200,3 +203,9 @@ class RateLimiter(Protocol):
         ...
 
     async def reset(self, key: str) -> None: ...
+
+
+class FeedbackTracker(Protocol):
+    """Where a thumbs-up/down goes. Never raises onto the caller."""
+
+    def track_feedback(self, user_id: str, score: int) -> None: ...

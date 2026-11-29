@@ -43,6 +43,7 @@ from app.adapters.llm.langchain_chat_model import (
     LangChainChatModel,
     _to_langchain_message,
     _to_langchain_tool,
+    build_chat_model,
 )
 from app.application.chat.models import ChatMessage, ModelChunk, ToolCall
 from app.application.chat.provider_errors import ProviderTimeoutError
@@ -540,6 +541,35 @@ class TestConstruction:
     stub key is enough to prove the wiring resolves.
     """
 
+    async def test_wrap_model_receives_each_built_model_and_its_return_is_streamed_through(
+        self,
+    ) -> None:
+        seen: list[BaseChatModel] = []
+        replacement = ScriptedChatModel(chunks=[text("wrapped")])
+
+        def wrap(model: BaseChatModel) -> BaseChatModel:
+            seen.append(model)
+            return replacement
+
+        model = LangChainChatModel(
+            provider="together",
+            models=[MODEL],
+            api_key="k",
+            max_tokens=1024,
+            request_timeout_seconds=30,
+            wrap_model=wrap,
+        )
+
+        assert len(seen) == 1
+        assert isinstance(seen[0], BaseChatModel)
+        # The model actually streamed through is the wrap's return value,
+        # not the one `init_chat_model` built.
+        assert model._models[MODEL] is replacement
+
+        chunks = await collect(model.stream(model=MODEL, temperature=0.0, messages=[], tools=[]))
+
+        assert [chunk.text for chunk in chunks] == ["wrapped"]
+
     def test_it_builds_one_model_per_configured_name(self) -> None:
         model = LangChainChatModel(
             provider="together",
@@ -606,6 +636,17 @@ class TestConstruction:
                 max_tokens=1024,
                 request_timeout_seconds=30,
             )
+
+    def test_build_chat_model_returns_a_chat_model_with_no_network(self) -> None:
+        model = build_chat_model(
+            provider="openai",
+            model="gpt-4o-mini",
+            api_key="not-a-real-key",
+            max_tokens=1024,
+            request_timeout_seconds=30,
+        )
+
+        assert isinstance(model, BaseChatModel)
 
     async def test_closing_it_is_safe(self) -> None:
         # `init_chat_model` clients own no long-lived socket, but the lifespan

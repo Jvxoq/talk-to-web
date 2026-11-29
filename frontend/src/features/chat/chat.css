@@ -448,6 +448,49 @@ a.source-chip:hover {
   color: var(--muted);
 }
 
+/* --- Answer feedback ---------------------------------------------------- */
+
+/* Quiet, footnote-level pair under a finished answer; not a headline. */
+.feedback-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+  color: var(--muted);
+}
+
+/* Borderless icon button. CSS owns colour; Motion owns the press transform. */
+.feedback-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out-quart),
+    background-color var(--dur-fast) var(--ease-out-quart);
+}
+
+.feedback-button:hover:not(:disabled),
+.feedback-button:focus-visible {
+  color: var(--accent-strong);
+  background: var(--surface-strong);
+}
+
+/* The chosen vote. */
+.feedback-button.is-active {
+  color: var(--accent-strong);
+}
+
+.feedback-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .bubble {
   max-width: 84%;
   padding: var(--sp-12) var(--sp-16);

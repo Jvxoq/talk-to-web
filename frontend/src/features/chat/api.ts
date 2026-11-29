@@ -18,6 +18,7 @@ const UPLOAD_URL = import.meta.env.VITE_UPLOAD_URL ?? '/upload/file/'
 const DOCUMENTS_URL = import.meta.env.VITE_DOCUMENTS_URL ?? '/documents/'
 const MODELS_URL = import.meta.env.VITE_MODELS_URL ?? '/models/'
 const CONVERSATIONS_URL = import.meta.env.VITE_CONVERSATIONS_URL ?? '/conversations/'
+const FEEDBACK_URL = import.meta.env.VITE_FEEDBACK_URL ?? '/feedback/'
 
 /** One parsed frame off the SSE stream. */
 export type StreamEvent =
@@ -268,6 +269,29 @@ export async function deleteDocument(documentId: number): Promise<void> {
 
   if (!response.ok && response.status !== 404) {
     throw new ApiError(response.status, `Could not remove document ${documentId}`)
+  }
+}
+
+/**
+ * Records one thumbs up (1) / down (0) on a completed assistant turn.
+ *
+ * 204 No Content on success; nothing reads the body. The caller needs the
+ * rejection to roll back its optimistic mark.
+ */
+export async function sendFeedback(
+  conversationId: number,
+  score: 1 | 0,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await authorizedFetch(FEEDBACK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ conversation_id: conversationId, score }),
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Could not record feedback')
   }
 }
 

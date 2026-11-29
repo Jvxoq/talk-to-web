@@ -131,3 +131,11 @@ def test_zero_timeout_is_refused(field: str) -> None:
     """Zero reads as "no timeout" to some clients and fires at once in asyncio."""
     with pytest.raises(ValidationError, match="greater than 0"):
         build(DIRECT, None, **{field: 0})
+
+
+def test_model_catalog_env_parses_into_an_ordered_dict(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLAGSMITH_MODEL_CATALOG", '{"smart":"a","fast":"b"}')
+
+    settings = build(DIRECT, None)
+
+    assert list(settings.flagsmith_model_catalog.items()) == [("smart", "a"), ("fast", "b")]

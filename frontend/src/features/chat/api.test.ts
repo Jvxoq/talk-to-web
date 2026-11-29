@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../lib/http'
-import { getAttachedDocument } from './api'
+import { getAttachedDocument, sendFeedback } from './api'
 
 // The hook tests above `useFileUpload` cover what the hook does with these
 // results; this file covers the boundary itself - what the wire's shapes are
@@ -75,5 +75,52 @@ describe('getAttachedDocument', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).status).toBe(404)
+  })
+})
+describe('sendFeedback', () => {
+  it('posts conversation id and score, swallowing nothing on success', async () => {
+    // 204 No Content; success means resolving, not reading any body.
+    mockedFetch.mockResolvedValue(new Response(null, { status: 204 }))
+
+    await sendFeedback(7, 1)
+
+    expect(mockedFetch).toHaveBeenCalledTimes(1)
+    const [url, init] = mockedFetch.mock.calls[0] ?? []
+    expect(url).toBe('/feedback/')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(JSON.parse(String(init?.body))).toEqual({ conversation_id: 7, score: 1 })
+  })
+
+  it('posts score 0 for thumbs down', async () => {
+    mockedFetch.mockResolvedValue(new Response(null, { status: 204 }))
+
+    await sendFeedback(7, 0)
+
+    const [, init] = mockedFetch.mock.calls[0] ?? []
+    expect(JSON.parse(String(init?.body))).toEqual({ conversation_id: 7, score: 0 })
+  })
+
+  it('forwards an abort signal', async () => {
+    mockedFetch.mockResolvedValue(new Response(null, { status: 204 }))
+    const controller = new AbortController()
+
+    await sendFeedback(7, 1, controller.signal)
+
+    const [, init] = mockedFetch.mock.calls[0] ?? []
+    expect(init?.signal).toBe(controller.signal)
+  })
+
+  it('throws ApiError with the server status when not ok', async () => {
+    mockedFetch.mockResolvedValue(new Response(null, { status: 404 }))
+
+    const error = await sendFeedback(7, 1).then(
+      () => null,
+      (err: unknown) => err,
+    )
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(404)
+    expect((error as ApiError).message).toBe('Could not record feedback')
   })
 })

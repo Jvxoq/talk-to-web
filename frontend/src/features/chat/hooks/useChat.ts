@@ -7,7 +7,7 @@ import {
   type MessageOut,
 } from '../../../lib/conversation'
 import { ApiError, isAbort } from '../../../lib/http'
-import { streamChat } from '../api'
+import { sendFeedback, streamChat } from '../api'
 import { failureMessage } from '../failure'
 import type { Message, Model, ToolActivity } from '../types'
 
@@ -310,9 +310,30 @@ export function useChat(model: Model, conversationId: number, preloaded?: Conver
 
   const clearRestoreText = useCallback(() => setRestoreText(null), [])
 
+  /**
+   * One thumbs up/down on a completed assistant turn.
+   *
+   * Optimistic: the mark lands immediately, and a failed POST rolls it back
+   * silently — a lost vote must not interrupt the chat.
+   */
+  const rate = useCallback(
+    (messageId: string, score: 1 | 0) => {
+      setMessages((prev) =>
+        prev.map((message) => (message.id === messageId ? { ...message, feedback: score } : message)),
+      )
+      void sendFeedback(conversationId, score).catch(() => {
+        // Silent: a lost vote must not interrupt the chat; just roll the mark back.
+        setMessages((prev) =>
+          prev.map((message) => (message.id === messageId ? { ...message, feedback: undefined } : message)),
+        )
+      })
+    },
+    [conversationId],
+  )
+
   // Derived rather than held as its own boolean: it has to follow
   // `conversationId`, which arrives as a prop and can change after mount.
   const isLoading = loadingId === conversationId
 
-  return { messages, isLoading, isStreaming, send, cooldownUntil, restoreText, clearRestoreText }
+  return { messages, isLoading, isStreaming, send, cooldownUntil, restoreText, clearRestoreText, rate }
 }

@@ -17,6 +17,7 @@ from app.api.v1.routers import (
     auth,
     chat,
     conversations,
+    feedback,
     health,
     ingestion,
     models,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         models.router,
         ingestion.router,
         conversations.router,
+        feedback.router,
         transcription.router,
     ):
         app.include_router(router)

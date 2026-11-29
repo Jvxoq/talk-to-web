@@ -74,7 +74,10 @@ services:
       QDRANT_URL: http://qdrant:6333
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/talk_to_the_web
     ports:
-      - "8000:8000"
+      # Parameterised, not hardcoded: a second Flagsmith (the package's own
+      # local demo stack) already owns 8000 on this machine, and the video runs
+      # both at once. Start the app beside it with BACKEND_PORT=8010.
+      - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
       - backend_venv:/app/.venv

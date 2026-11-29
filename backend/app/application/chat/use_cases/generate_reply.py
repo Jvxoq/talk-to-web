@@ -185,6 +185,10 @@ class GenerateReply:
                 "temperature": data.temperature,
                 # Read back by the tool node, for the document tools.
                 "owner_id": data.owner_id,
+                # The Flagsmith identity for this reply: the account's opaque id,
+                # never an email. One user id means one stable experiment
+                # variant per person.
+                "user_id": str(data.owner_id),
                 # The thread whose documents a retrieval may read. Next to
                 # `owner_id` because neither is anything the model may name.
                 "conversation_id": data.conversation_id,
@@ -304,7 +308,9 @@ class GenerateReply:
                         prompt_tokens=prompt_tokens,
                         completion_tokens=completion_tokens,
                         elapsed_ms=elapsed_ms,
-                        model=data.model,
+                        # The last model to report spend is the one that wrote
+                        # the answer (the condenser, when it runs, runs first).
+                        model=next(reversed(spend)),
                     )
 
                 yield ReplyCompleted()

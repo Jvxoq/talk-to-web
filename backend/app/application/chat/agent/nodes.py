@@ -74,7 +74,8 @@ def make_agent_node(
     specs = tools.specs()
 
     async def agent(state: AgentState) -> dict[str, Any]:
-        configurable: dict[str, Any] = dict(get_config().get("configurable") or {})
+        run_config = get_config()
+        configurable: dict[str, Any] = dict(run_config.get("configurable") or {})
         model_name = str(configurable["model"])
         temperature = float(configurable.get("temperature", 0.0))
 
@@ -103,6 +104,9 @@ def make_agent_node(
                     temperature=temperature,
                     messages=state.messages,
                     tools=turn_specs,
+                    # The whole run config, so a flagged model can read per-user
+                    # flags off `configurable`.
+                    config=run_config,
                 ):
                     if chunk.text:
                         if ttft_ms is None:
@@ -112,7 +116,7 @@ def make_agent_node(
                     if chunk.tool_calls:
                         requested += chunk.tool_calls
                     if chunk.usage is not None:
-                        emit_usage(model=model_name, usage=chunk.usage)
+                        emit_usage(model=chunk.usage.model or model_name, usage=chunk.usage)
                         span.set(
                             prompt_tokens=chunk.usage.prompt_tokens,
                             completion_tokens=chunk.usage.completion_tokens,

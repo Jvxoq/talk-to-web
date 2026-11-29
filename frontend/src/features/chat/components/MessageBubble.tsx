@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, ThumbsDown, ThumbsUp } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { springs } from '../../../lib/motion'
@@ -14,6 +14,8 @@ interface MessageBubbleProps {
   message: Message
   /** The assistant turn is still filling in — render the thinking state. */
   pending: boolean
+  /** One thumbs up/down on a completed assistant turn. One vote per turn. */
+  onFeedback: (messageId: string, score: 1 | 0) => void
 }
 
 /** `search_web` -> `Search web`. Used to build a label when there's no `summary`. */
@@ -58,6 +60,9 @@ function collectSources(tools: ToolActivity[] | undefined): Source[] {
   return [...seen.values()]
 }
 
+// Hoisted so the Motion prop is a stable reference across streaming renders.
+const PRESS_SCALE = { scale: 0.96 }
+
 // Memoised because every delta re-renders the whole transcript, and reparsing
 // the markdown of settled turns on each token is the expensive part of that.
 // `tools` fits this untouched: useChat only ever replaces `message` with a
@@ -66,6 +71,7 @@ function collectSources(tools: ToolActivity[] | undefined): Source[] {
 export const MessageBubble = memo(function MessageBubble({
   message,
   pending,
+  onFeedback,
 }: MessageBubbleProps) {
   const reduce = useReducedMotion()
   const isUser = message.role === 'user'
@@ -76,6 +82,11 @@ export const MessageBubble = memo(function MessageBubble({
   const sources = message.role === 'assistant' ? collectSources(message.tools) : []
   const summarizing = message.role === 'assistant' ? message.summarizing : undefined
   const hasChips = summarizing !== undefined || (message.tools?.length ?? 0) > 0
+  // Only a finished, successful, non-empty answer can be rated; nothing to
+  // judge before the reply exists.
+  const canRate = !isUser && !message.error && !pending && message.content.length > 0
+  // One vote per turn: once `feedback` is set both controls lock.
+  const rated = message.feedback !== undefined
 
   return (
     // Fade up out of nothing — the soft-arrival entrance, y only.
@@ -170,8 +181,39 @@ export const MessageBubble = memo(function MessageBubble({
         // Quiet, dev-facing detail — plain text, not a chip with a border like
         // tool/source chips, so it reads as a footnote rather than a headline.
         <span className="usage-note" title={message.usage.model}>
-          {formatTokens(message.usage)} · {formatDuration(message.usage)}
+          {message.usage.model} · {formatTokens(message.usage)} ·{' '}
+          {formatDuration(message.usage)}
         </span>
+      )}
+      {canRate && (
+        // Quiet, footnote-level pair. `aria-pressed` carries the state, not
+        // just the accent color.
+        <div className="feedback-actions">
+          <motion.button
+            type="button"
+            className={`feedback-button${message.feedback === 1 ? ' is-active' : ''}`}
+            aria-label="Rate this answer up"
+            aria-pressed={message.feedback === 1}
+            disabled={rated}
+            onClick={() => onFeedback(message.id, 1)}
+            transition={springs.press}
+            whileTap={reduce || rated ? undefined : PRESS_SCALE}
+          >
+            <ThumbsUp size={14} strokeWidth={1.5} aria-hidden="true" />
+          </motion.button>
+          <motion.button
+            type="button"
+            className={`feedback-button${message.feedback === 0 ? ' is-active' : ''}`}
+            aria-label="Rate this answer down"
+            aria-pressed={message.feedback === 0}
+            disabled={rated}
+            onClick={() => onFeedback(message.id, 0)}
+            transition={springs.press}
+            whileTap={reduce || rated ? undefined : PRESS_SCALE}
+          >
+            <ThumbsDown size={14} strokeWidth={1.5} aria-hidden="true" />
+          </motion.button>
+        </div>
       )}
     </motion.div>
   )

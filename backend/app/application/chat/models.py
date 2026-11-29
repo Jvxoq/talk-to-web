@@ -59,6 +59,9 @@ class TokenUsage(BaseModel):
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    # The model the provider says answered. A flag can swap the model per
+    # user, so this can differ from the one the request asked for.
+    model: str | None = None
 
     @property
     def total(self) -> int:

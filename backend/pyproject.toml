@@ -14,6 +14,7 @@ dependencies = [
     "fastapi[standard]>=0.138.2",
     "google-genai>=2.10.0",
     "langchain>=1.0.0",
+    "langchain-flagsmith==0.1.0.post3",
     "langchain-together>=0.3.0",
     "langfuse>=3.0,<4.0",
     "langgraph>=1.0.0",
@@ -54,6 +55,18 @@ dev = [
 # build backend required.
 [tool.uv]
 package = false
+
+# TestPyPI is the only source for langchain-flagsmith during the hackathon
+# track. `explicit = true` keeps it for exactly that one package: everything
+# else (and every dependency of langchain-flagsmith itself) still resolves
+# from regular PyPI, where all versions exist.
+[[tool.uv.index]]
+name = "testpypi"
+url = "https://test.pypi.org/simple/"
+explicit = true
+
+[tool.uv.sources]
+langchain-flagsmith = { index = "testpypi" }
 
 [tool.ruff]
 target-version = "py313"

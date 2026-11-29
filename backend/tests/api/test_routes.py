@@ -154,6 +154,7 @@ class StubContainer:
     get_conversation: Any = None
     list_conversations: Any = None
     record_exchange: Any = None
+    record_feedback: Any = None
     delete_conversation: Any = None
     upload_document: Any = None
     index_document: Any = None
@@ -960,3 +961,49 @@ class TestErrorsAndHealth:
 
         assert response.status_code == 503
         assert "hunter2" not in response.text
+
+
+class TestFeedback:
+    async def test_valid_feedback_is_204_and_calls_the_use_case(self) -> None:
+        use_case = StubUseCase()
+
+        async with client(StubContainer(record_feedback=use_case)) as http:
+            response = await http.post(
+                "/feedback/", json={"conversation_id": CONVERSATION, "score": 1}
+            )
+
+        assert response.status_code == 204
+        assert response.content == b""
+        assert use_case.calls == [(CONVERSATION, USER.user_id, 1)]
+
+    async def test_no_token_is_401(self) -> None:
+        use_case = StubUseCase()
+
+        async with client(StubContainer(record_feedback=use_case), authenticated=False) as http:
+            response = await http.post(
+                "/feedback/", json={"conversation_id": CONVERSATION, "score": 1}
+            )
+
+        assert response.status_code == 401
+        assert use_case.calls == []
+
+    async def test_score_outside_zero_one_is_422(self) -> None:
+        use_case = StubUseCase()
+
+        async with client(StubContainer(record_feedback=use_case)) as http:
+            response = await http.post(
+                "/feedback/", json={"conversation_id": CONVERSATION, "score": 2}
+            )
+
+        assert response.status_code == 422
+        assert use_case.calls == []
+
+    async def test_unknown_conversation_is_404(self) -> None:
+        use_case = StubUseCase(raises=ConversationNotFound(CONVERSATION))
+
+        async with client(StubContainer(record_feedback=use_case)) as http:
+            response = await http.post(
+                "/feedback/", json={"conversation_id": CONVERSATION, "score": 0}
+            )
+
+        assert response.status_code == 404

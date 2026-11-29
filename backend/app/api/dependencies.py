@@ -23,6 +23,7 @@ from app.application.chat.use_cases.generate_reply import GenerateReply
 from app.application.chat.use_cases.get_conversation import GetConversation
 from app.application.chat.use_cases.list_conversations import ListConversations
 from app.application.chat.use_cases.record_exchange import RecordExchange
+from app.application.chat.use_cases.record_feedback import RecordFeedback
 from app.application.chat.use_cases.start_conversation import StartConversation
 from app.application.health.use_cases.check_readiness import CheckReadiness
 from app.application.identity.dto import RefreshCookiePolicy, UserContext
@@ -71,6 +72,9 @@ class Container(Protocol):
 
     @property
     def record_exchange(self) -> RecordExchange: ...
+
+    @property
+    def record_feedback(self) -> RecordFeedback: ...
 
     @property
     def delete_conversation(self) -> DeleteConversation: ...
@@ -190,6 +194,10 @@ def get_record_exchange(container: ContainerDep) -> RecordExchange:
     return container.record_exchange
 
 
+def get_record_feedback(container: ContainerDep) -> RecordFeedback:
+    return container.record_feedback
+
+
 def get_delete_conversation(container: ContainerDep) -> DeleteConversation:
     return container.delete_conversation
 
@@ -263,6 +271,7 @@ StartConversationDep = Annotated[StartConversation, Depends(get_start_conversati
 GetConversationDep = Annotated[GetConversation, Depends(get_get_conversation)]
 ListConversationsDep = Annotated[ListConversations, Depends(get_list_conversations)]
 RecordExchangeDep = Annotated[RecordExchange, Depends(get_record_exchange)]
+RecordFeedbackDep = Annotated[RecordFeedback, Depends(get_record_feedback)]
 DeleteConversationDep = Annotated[DeleteConversation, Depends(get_delete_conversation)]
 UploadDocumentDep = Annotated[UploadDocument, Depends(get_upload_document)]
 IndexDocumentDep = Annotated[IndexDocument, Depends(get_index_document)]

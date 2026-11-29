@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mappin
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from app.application.chat.models import ChatMessage, ModelChunk, Passage, SearchResult, Source
 from app.application.chat.ports import ConversationRepository
@@ -385,6 +385,8 @@ class FakeChatModel:
         # tool result actually made it back into the conversation.
         self.seen_messages: list[list[ChatMessage]] = []
         self.seen_tools: list[list[str]] = []
+        # The run config handed down per call, for tests that assert on it.
+        self.seen_configs: list[Any] = []
         self._call = 0
 
     async def stream(
@@ -394,9 +396,11 @@ class FakeChatModel:
         temperature: float,
         messages: Sequence[ChatMessage],
         tools: Sequence[ToolSpec],
+        config: Any | None = None,
     ) -> AsyncIterator[ModelChunk]:
         self.seen_messages.append(list(messages))
         self.seen_tools.append([tool.name for tool in tools])
+        self.seen_configs.append(config)
 
         # Past the end of the script, keep answering with plain text. That is
         # what lets a test drive the loop to its iteration ceiling without

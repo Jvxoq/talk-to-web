@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 
 import aiohttp
 from fastapi import FastAPI
@@ -29,8 +30,9 @@ from app.adapters.extraction.composite_extractor import CompositeTextExtractor
 from app.adapters.extraction.docx_extractor import DocxTextExtractor
 from app.adapters.extraction.plain_text_extractor import PlainTextExtractor
 from app.adapters.extraction.pypdf_extractor import PypdfTextExtractor
+from app.adapters.feature_flags import FlagsmithFlags, NullFlags
 from app.adapters.llm.approximate_token_counter import ApproximateTokenCounter
-from app.adapters.llm.langchain_chat_model import LangChainChatModel
+from app.adapters.llm.langchain_chat_model import LangChainChatModel, build_chat_model
 from app.adapters.observability.langfuse_tracer import LangfuseTracer
 from app.adapters.observability.null_tracer import NullTracer
 from app.adapters.persistence.readiness import PostgresProbe
@@ -64,6 +66,7 @@ from app.application.chat.use_cases.generate_reply import GenerateReply
 from app.application.chat.use_cases.get_conversation import GetConversation
 from app.application.chat.use_cases.list_conversations import ListConversations
 from app.application.chat.use_cases.record_exchange import RecordExchange
+from app.application.chat.use_cases.record_feedback import RecordFeedback
 from app.application.chat.use_cases.start_conversation import StartConversation
 from app.application.health.use_cases.check_readiness import CheckReadiness
 from app.application.identity.dto import RefreshCookiePolicy
@@ -109,6 +112,7 @@ class AppContainer:
     get_conversation: GetConversation
     list_conversations: ListConversations
     record_exchange: RecordExchange
+    record_feedback: RecordFeedback
     delete_conversation: DeleteConversation
     upload_document: UploadDocument
     index_document: IndexDocument
@@ -202,6 +206,31 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else:
             logger.warning("Langfuse credentials rejected; tracing disabled")
 
+    # --- feature flags ---
+    # Unset keys are the normal case: `NullFlags` runs the app exactly as before.
+    flags: FlagsmithFlags | NullFlags = NullFlags()
+    if settings.flagsmith_environment_key:
+        flags = FlagsmithFlags(
+            environment_key=settings.flagsmith_environment_key.get_secret_value(),
+            api_url=settings.flagsmith_api_url,
+            refresh_interval=settings.flagsmith_refresh_interval_seconds,
+            models={
+                name: partial(
+                    build_chat_model,
+                    provider=settings.llm_provider,
+                    model=model_id,
+                    api_key=settings.llm_api_key.get_secret_value(),
+                    max_tokens=settings.llm_max_tokens,
+                    request_timeout_seconds=settings.llm_request_timeout_seconds,
+                )
+                for name, model_id in settings.flagsmith_model_catalog.items()
+            },
+        )
+        if flags.wait_ready(settings.flagsmith_ready_timeout_seconds):
+            logger.info("Flagsmith feature flags enabled")
+        else:
+            logger.warning("Flagsmith did not answer in time; flags start on fallback values")
+
     input_guard = InputGuardPolicy(
         redact_pii=settings.guardrail_pii_redaction_enabled,
         block_on_injection=settings.guardrail_block_on_injection,
@@ -213,18 +242,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
 
     # --- adapters ---
-    # Same adapter, so the condenser shares one HTTP client. Not offered in the
-    # UI: `chat_models` below stays the user-selectable list.
-    chat_model = LangChainChatModel(
+    # Two adapters, one per role. The answering model is wrapped so a Flagsmith
+    # `system_prompt` flag rewrites its first system message; the condenser is
+    # NOT, because the wrapped model swaps the first system message for the
+    # flag value and the condenser's own prompts are system messages - wrapping
+    # it would feed the answer-style prompt into summarization.
+    answer_model = LangChainChatModel(
         provider=settings.llm_provider,
-        models=list(dict.fromkeys([*settings.llm_models, settings.agent_condenser_model])),
+        models=list(settings.llm_models),
         api_key=settings.llm_api_key.get_secret_value(),
         max_tokens=settings.llm_max_tokens,
         request_timeout_seconds=settings.llm_request_timeout_seconds,
+        wrap_model=flags.wrap,
+    )
+    condenser_model = LangChainChatModel(
+        provider=settings.llm_provider,
+        models=[settings.agent_condenser_model],
+        api_key=settings.llm_api_key.get_secret_value(),
+        max_tokens=settings.llm_max_tokens,
+        request_timeout_seconds=settings.llm_request_timeout_seconds,
+        wrap_model=None,
     )
     token_counter = ApproximateTokenCounter()
     condenser = Condenser(
-        model=chat_model,
+        model=condenser_model,
         model_name=settings.agent_condenser_model,
         max_chars=settings.agent_condenser_max_chars,
         tool_condense_prompt=settings.agent_tool_condense_prompt,
@@ -347,7 +388,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Compiled once, at startup. Per request it would rebuild every node and
         # re-attach the checkpointer on every message.
         graph = build_agent_graph(
-            model=chat_model,
+            model=answer_model,
             # The one place a capability is added to the agent.
             tools=ToolRegistry(
                 [
@@ -414,6 +455,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             get_conversation=GetConversation(uow_factory),
             list_conversations=ListConversations(uow_factory),
             record_exchange=RecordExchange(uow_factory),
+            record_feedback=RecordFeedback(uow_factory, tracker=flags),
             # Both of these take `delete_document`, the one use case that
             # removes a document entirely - vectors, file and row. Built above
             # them so the same instance serves all three call sites: replacing
@@ -506,7 +548,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             # still queued describes work this process just did, and after the
             # clients close there is nothing left worth tracing.
             await tracer.flush()
-            await chat_model.aclose()
+            # Experiment events buffered in process must go out before the
+            # process ends.
+            flags.flush()
+            flags.close()
+            await answer_model.aclose()
+            await condenser_model.aclose()
             await vector_index.aclose()
             await web.aclose()
             await searcher.aclose()

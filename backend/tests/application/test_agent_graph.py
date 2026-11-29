@@ -230,6 +230,15 @@ class TestPlainAnswer:
         # One model turn: nothing asked for a tool, so the loop did not go round.
         assert model.calls == 1
 
+    async def test_the_run_config_reaches_the_model_with_the_flagsmith_user_id(self) -> None:
+        model = FakeChatModel(turns=[[ModelChunk(text="hi")]])
+
+        await collect(build_use_case(model), owner_id=123)
+
+        assert model.seen_configs
+        config = model.seen_configs[0]
+        assert config["configurable"]["user_id"] == "123"
+
     async def test_the_system_prompt_leads_the_conversation(self) -> None:
         model = FakeChatModel(turns=[[ModelChunk(text="hi")]])
 

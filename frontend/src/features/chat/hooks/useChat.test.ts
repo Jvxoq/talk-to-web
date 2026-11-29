@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { getConversation, type ConversationOut } from '../../../lib/conversation'
+import { sendFeedback } from '../api'
 import { useChat } from './useChat'
 
 vi.mock('../../../lib/conversation', () => ({
@@ -12,9 +13,10 @@ vi.mock('../../../lib/conversation', () => ({
   appendMessage: vi.fn(),
 }))
 
-vi.mock('../api', () => ({ streamChat: vi.fn() }))
+vi.mock('../api', () => ({ streamChat: vi.fn(), sendFeedback: vi.fn() }))
 
 const mockedGet = vi.mocked(getConversation)
+const mockedSendFeedback = vi.mocked(sendFeedback)
 
 function conversation(id: number, prompt: string): ConversationOut {
   return {
@@ -68,5 +70,43 @@ describe('useChat history load', () => {
     })
     expect(result.current.messages[0]?.content).toBe('newer')
     expect(result.current.isLoading).toBe(false)
+  })
+})
+
+describe('useChat rate', () => {
+  /** Renders the hook on a one-turn thread and waits for history to land. */
+  async function renderLoaded() {
+    mockedGet.mockResolvedValue(conversation(1, 'hi'))
+    const hook = renderHook(() => useChat('test', 1))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    return hook
+  }
+
+  it('rating a message sets feedback and reports it to the server', async () => {
+    mockedSendFeedback.mockResolvedValue(undefined)
+    const { result } = await renderLoaded()
+
+    await act(async () => {
+      result.current.rate('10-assistant', 1)
+      await Promise.resolve()
+    })
+
+    expect(result.current.messages.find((m) => m.id === '10-assistant')?.feedback).toBe(1)
+    expect(mockedSendFeedback).toHaveBeenCalledWith(1, 1)
+  })
+
+  it('a failed POST clears the feedback back, silently', async () => {
+    mockedSendFeedback.mockRejectedValue(new Error('nope'))
+    const { result } = await renderLoaded()
+
+    await act(async () => {
+      result.current.rate('10-assistant', 0)
+      await Promise.resolve()
+    })
+
+    expect(result.current.messages.find((m) => m.id === '10-assistant')?.feedback).toBeUndefined()
+    expect(mockedSendFeedback).toHaveBeenCalledWith(1, 0)
   })
 })

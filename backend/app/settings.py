@@ -71,6 +71,20 @@ class Settings(BaseSettings):
     # Bounded: a tracing host that has gone away must not hang a deploy.
     langfuse_flush_timeout_seconds: float = 2.0
 
+    # --- Feature flags (Flagsmith) ---
+    # Unset means no flags client is built, the answering model is never wrapped,
+    # and /feedback/ records nothing: the app runs exactly as it did before.
+    flagsmith_environment_key: SecretStr | None = None
+    flagsmith_api_url: str = "https://edge.api.flagsmith.com/api/v1/"
+    flagsmith_refresh_interval_seconds: float = 60.0
+    # Bounded: a Flagsmith outage must not hang startup. Not ready only means the
+    # first replies run on fallback values until the background refresh lands.
+    flagsmith_ready_timeout_seconds: float = 5.0
+    # Names the `llm_model` flag may pick, mapped to provider model ids, e.g.
+    # {"smart": "deepseek-v4.1-flash", "fast": "glm-5.3-flash"}. The first entry
+    # is the default. Empty means `llm_model` is ignored and the picked model runs.
+    flagsmith_model_catalog: dict[str, str] = Field(default_factory=dict)
+
     # --- Guardrails ---
     # Redact secrets and personal data before the model, the checkpointer or
     # the trace ever see the message.

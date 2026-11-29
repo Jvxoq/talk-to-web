@@ -7,7 +7,7 @@ which company answered.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
 
 import httpx
@@ -79,6 +79,35 @@ def _to_langchain_tool(spec: ToolSpec) -> dict[str, Any]:
     }
 
 
+def build_chat_model(
+    *,
+    provider: str,
+    model: str,
+    api_key: str,
+    max_tokens: int,
+    request_timeout_seconds: float,
+) -> BaseChatModel:
+    """Build one provider chat model with this app's timeout and retry settings."""
+    built = init_chat_model(
+        f"{provider}:{model}",
+        api_key=api_key,
+        max_tokens=max_tokens,
+        # Required, not defaulted: left out, the OpenAI client waits
+        # 600 s, which is how a stalled provider held a slot for ten
+        # minutes.
+        timeout=request_timeout_seconds,
+        # `LangChainChatModel.stream` owns retries. The client's own two would
+        # run inside each of ours, so one call could wait nine timeouts.
+        max_retries=0,
+    )
+    if not isinstance(built, BaseChatModel):
+        # `init_chat_model` returns a late-bound configurable wrapper when
+        # asked for one. We never ask, and callers rely on `bind_tools`, so
+        # refuse loudly rather than fail per request.
+        raise RuntimeError(f"Provider {provider!r} did not return a usable chat model")
+    return built
+
+
 class LangChainChatModel:
     """
     Streams tool-calling turns from any provider `init_chat_model` can resolve.
@@ -99,30 +128,22 @@ class LangChainChatModel:
         request_timeout_seconds: float,
         retry_attempts: int = 3,
         retry_wait: wait_base = _DEFAULT_RETRY_WAIT,
+        wrap_model: Callable[[BaseChatModel], BaseChatModel] | None = None,
     ) -> None:
         if not models:
             raise ValueError("At least one model name must be configured")
 
         self._models: dict[str, BaseChatModel] = {}
         for name in models:
-            built = init_chat_model(
-                f"{provider}:{name}",
+            built = build_chat_model(
+                provider=provider,
+                model=name,
                 api_key=api_key,
                 max_tokens=max_tokens,
-                # Required, not defaulted: left out, the OpenAI client waits
-                # 600 s, which is how a stalled provider held a slot for ten
-                # minutes.
-                timeout=request_timeout_seconds,
-                # `stream` below owns retries. The client's own two would run
-                # inside each of ours, so one call could wait nine timeouts.
-                max_retries=0,
+                request_timeout_seconds=request_timeout_seconds,
             )
-            if not isinstance(built, BaseChatModel):
-                # `init_chat_model` returns a late-bound configurable wrapper when
-                # asked for one. We never ask, and the rest of this class relies
-                # on `bind_tools`, so refuse loudly rather than fail per request.
-                raise RuntimeError(f"Provider {provider!r} did not return a usable chat model")
-            self._models[name] = built
+            # The wrap reads Flagsmith per call; `None` keeps the adapter vendor-free.
+            self._models[name] = wrap_model(built) if wrap_model else built
 
         self._retry_attempts = retry_attempts
         self._retry_wait = retry_wait
@@ -136,6 +157,7 @@ class LangChainChatModel:
         temperature: float,
         messages: Sequence[ChatMessage],
         tools: Sequence[ToolSpec],
+        config: Any | None = None,
     ) -> AsyncIterator[ModelChunk]:
         """Yield text deltas as they arrive, then any tool calls the turn asked for."""
         runnable = self._runnable(model=model, temperature=temperature, tools=tools)
@@ -173,7 +195,7 @@ class LangChainChatModel:
             ):
                 with attempt:
                     accumulated = None
-                    async for chunk in runnable.astream(payload):
+                    async for chunk in runnable.astream(payload, config=config):
                         if not isinstance(chunk, AIMessageChunk):
                             continue
                         accumulated = chunk if accumulated is None else accumulated + chunk
@@ -215,9 +237,11 @@ class LangChainChatModel:
             reported = accumulated.usage_metadata
             if reported is None:
                 return None
+            answered_by = accumulated.response_metadata.get("model_name")
             return TokenUsage(
                 prompt_tokens=reported.get("input_tokens", 0),
                 completion_tokens=reported.get("output_tokens", 0),
+                model=str(answered_by) if answered_by else None,
             )
         except Exception as error:  # noqa: BLE001
             logger.debug(f"Could not read usage for model {model}: {error}")
