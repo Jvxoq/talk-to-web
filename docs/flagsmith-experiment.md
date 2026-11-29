@@ -4,18 +4,18 @@
 
 talk-to-web answers questions with web search and the user's own documents.
 We test two answer styles behind one Flagsmith flag. A thumbs-up on an answer counts as "satisfied".
-The app reads flags through [`langchain-flagsmith`](https://test.pypi.org/project/langchain-flagsmith/), the package we built for this hackathon.
+The app reads flags through [`langchain-flagsmith`](https://pypi.org/project/langchain-flagsmith/), the package we built for this hackathon.
 
 ## Result
 
-**Brief wins.** Flagsmith gives Brief a 98% chance to beat Deep dive.
+**Brief wins.** Flagsmith gives Brief a better than 99.9% chance to beat Deep dive.
 
 | Variant | Users | Thumbs up | Thumbs-up rate |
 |---|---|---|---|
-| Deep dive (control) | 127 | 65 | 51% |
-| Brief | 127 | 84 | 66% |
+| Deep dive (control) | 181 | 85 | 47% |
+| Brief | 219 | 158 | 72% |
 
-Brief lifts the thumbs-up rate by 29% over the control.
+Brief lifts the thumbs-up rate by 54% over the control.
 
 ## Design
 
@@ -25,7 +25,7 @@ Brief lifts the thumbs-up rate by 29% over the control.
 | Variants | One multivariate flag, `system_prompt`. The control value is the Deep dive prompt. The `brief` variant holds the Brief prompt. |
 | Split | 50% of users get `brief`. The rest get the control. Flagsmith splits by user id, so one user always sees the same style. |
 | Metric | Thumbs-up rate, from the `llm_feedback` event (1 = up, 0 = down). Each answer also sends an exposure event, plus `llm_tokens` and `llm_latency_ms`. |
-| Traffic | Simulated: 254 users, one question each. See [How the traffic was made](#how-the-traffic-was-made). |
+| Traffic | Simulated: 400 users, one question each. See [How the traffic was made](#how-the-traffic-was-made). |
 
 ## The two prompts
 
@@ -55,7 +55,7 @@ The flag value replaces the whole system message, so each value is **the app's p
 
 So the reaction rates are made up, and the experiment pipeline is real.
 It spends no LLM tokens.
-The script asked 400 users. Flagsmith counted 254 of them in the experiment window.
+Flagsmith counted all 400 users. The split landed at 219 and 181 because Flagsmith assigns each user by a hash of their id, not by taking turns.
 
 `backend/scripts/flagsmith_simulation.py` does the same with real answers through the running app. It signs up users, asks real questions and clicks the thumbs buttons. It spends real tokens, so we used it for a small check only: 24 answers, short ones got 9 of 12 thumbs up, long ones 5 of 12.
 

@@ -1412,16 +1412,16 @@ wheels = [
 
 [[package]]
 name = "langchain-flagsmith"
-version = "0.1.0.post3"
-source = { registry = "https://test.pypi.org/simple/" }
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "flagsmith" },
     { name = "langchain-core" },
     { name = "requests" },
 ]
-sdist = { url = "https://test-files.pythonhosted.org/packages/7c/c8/5fb4590f2bdd5ff3fac62f69869984be8480597733e3847e052a439a063e/langchain_flagsmith-0.1.0.post3.tar.gz", hash = "sha256:85cec6dc7888a1de823fbea4a38ad4be86adc45f9014445b9cbca4a122b543fe", size = 72607, upload-time = "2026-11-29T17:20:34.923Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8a/50/c42a397182a0dc53090e40e4dde25a86c53978c85e4fb186afa0b57e7d09/langchain_flagsmith-0.1.0.tar.gz", hash = "sha256:c8434e0d83c33b300ad193cc827dfebdfb2e8633aecfe7734a4aa94e6476f03f", size = 72484, upload-time = "2026-11-29T20:05:03.85Z" }
 wheels = [
-    { url = "https://test-files.pythonhosted.org/packages/64/15/f926e198963068c497124d45ed3b0441440ec0f08b1dd22cd991cf162ef2/langchain_flagsmith-0.1.0.post3-py3-none-any.whl", hash = "sha256:294b79d4a5500bef3a633d6ec9338cf5208fdbe136c3ac9f841d418e8719d423", size = 45461, upload-time = "2026-11-29T17:20:32.525Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/80/a3b46c07ab5deccf2db31a248403015f1f8b1a3bea8b72fffe19c4af426e/langchain_flagsmith-0.1.0-py3-none-any.whl", hash = "sha256:e231f7268f65edaea148c5c5d040df9b224e44e135373e61a0a24b9effd235f3", size = 45526, upload-time = "2026-11-29T20:05:02.522Z" },
 ]
 
 [[package]]
@@ -3142,7 +3142,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.138.2" },
     { name = "google-genai", specifier = ">=2.10.0" },
     { name = "langchain", specifier = ">=1.0.0" },
-    { name = "langchain-flagsmith", specifier = "==0.1.0.post3", index = "https://test.pypi.org/simple/" },
+    { name = "langchain-flagsmith", specifier = "==0.1.0" },
     { name = "langchain-together", specifier = ">=0.3.0" },
     { name = "langfuse", specifier = ">=3.0,<4.0" },
     { name = "langgraph", specifier = ">=1.0.0" },

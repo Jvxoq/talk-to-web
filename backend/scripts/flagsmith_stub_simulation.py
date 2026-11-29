@@ -36,6 +36,9 @@ SHORT_ANSWER = "Short answer. " * 10
 LONG_ANSWER = "A longer, more detailed answer with background. " * 60
 UP_RATE_SHORT = 0.7
 UP_RATE_LONG = 0.5
+# The client buffers events and drops the oldest when the buffer fills. Each
+# user sends about four events, so flushing every 50 users keeps all of them.
+FLUSH_EVERY = 50
 
 
 class StubChatModel(BaseChatModel):
@@ -89,6 +92,8 @@ def main() -> None:
         kind = "short" if short else "long"
         counts[kind] += 1
         counts[f"{kind}_up"] += score
+        if n % FLUSH_EVERY == 0:
+            flags.flush()
 
     flags.flush()
     flags.close()
